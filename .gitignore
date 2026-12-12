@@ -1,0 +1,11 @@
+# Vendor firmware and installers (large binaries; download from Hikvision)
+hikvision/
+
+# Frigate secrets and runtime data
+.env
+config/model_cache/
+config/*.db
+media/
+
+# OS
+.DS_Store
