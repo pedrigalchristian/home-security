@@ -1,0 +1,106 @@
+# config/config.yml - Frigate configuration (guide, Section 9.4).
+#
+# Targets Frigate 0.16+. Before starting:
+#   1. Replace USER and the camera IP (192.168.50.11) in go2rtc.streams.
+#   2. Set detect.width/height to the sub stream's resolution (ffprobe it).
+#   3. Pick ONE detector block (CPU, Coral, or Hailo).
+# The password comes from FRIGATE_RTSP_PASSWORD in .env.
+# Config keys change between versions; check https://docs.frigate.video.
+
+mqtt:
+  enabled: false
+
+# ---- Object detector: choose ONE ----
+
+# Option A: CPU (start here; works for 1-2 cameras, slower, not ideal)
+detectors:
+  cpu1:
+    type: cpu
+    num_threads: 3
+
+# Option B: Coral USB TPU (also uncomment the devices: section in docker-compose.yml)
+# detectors:
+#   coral:
+#     type: edgetpu
+#     device: usb
+
+# Option C: Hailo-8L AI HAT+ (verify against the Frigate docs for your version)
+# detectors:
+#   hailo8l:
+#     type: hailo8l
+#     device: PCIe
+# model:
+#   width: 300
+#   height: 300
+#   input_tensor: nhwc
+#   input_pixel_format: bgr
+#   model_type: ssd
+#   path: /config/model_cache/h8l_cache/ssd_mobilenet_v1.hef
+
+# Restream each camera once through go2rtc, so cameras are only pulled one time
+go2rtc:
+  streams:
+    cam1_main: rtsp://USER:{FRIGATE_RTSP_PASSWORD}@192.168.50.11:554/Streaming/Channels/101
+    cam1_sub:  rtsp://USER:{FRIGATE_RTSP_PASSWORD}@192.168.50.11:554/Streaming/Channels/102
+    # cam2_main: rtsp://USER:{FRIGATE_RTSP_PASSWORD}@192.168.50.12:554/Streaming/Channels/101
+    # cam2_sub:  rtsp://USER:{FRIGATE_RTSP_PASSWORD}@192.168.50.12:554/Streaming/Channels/102
+
+# Tiered retention: this is the "loop" that keeps storage bounded
+record:
+  enabled: true
+  continuous:
+    days: 5              # everything, 24/7
+  motion:
+    days: 21             # only segments with motion
+  alerts:
+    retain:
+      days: 90           # clips with a detected person/car in an alert
+  detections:
+    retain:
+      days: 60
+
+snapshots:
+  enabled: true
+  retain:
+    default: 90
+
+objects:
+  track:
+    - person
+    - car
+    - dog
+    - cat
+
+cameras:
+  front_door:              # rename to match where your first camera is mounted
+    enabled: true
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/cam1_main
+          input_args: preset-rtsp-restream
+          roles: [record]
+        - path: rtsp://127.0.0.1:8554/cam1_sub
+          input_args: preset-rtsp-restream
+          roles: [detect]
+    detect:
+      width: 640           # must match the sub stream resolution from ffprobe
+      height: 360
+      fps: 5
+    # Optional: mask the camera's burned-in timestamp or a busy street
+    # motion:
+    #   mask: 0,0,0.3,0,0.3,0.05,0,0.05
+
+  # patio:                 # uncomment when you add a second camera
+  #   enabled: true
+  #   ffmpeg:
+  #     inputs:
+  #       - path: rtsp://127.0.0.1:8554/cam2_main
+  #         input_args: preset-rtsp-restream
+  #         roles: [record]
+  #       - path: rtsp://127.0.0.1:8554/cam2_sub
+  #         input_args: preset-rtsp-restream
+  #         roles: [detect]
+  #   detect:
+  #     width: 640
+  #     height: 360
+  #     fps: 5

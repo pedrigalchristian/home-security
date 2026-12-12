@@ -1,0 +1,30 @@
+# docker-compose.yml
+#
+# Runs Frigate NVR on the Raspberry Pi 5 (guide, Section 9).
+#
+#   cp .env.example .env && chmod 600 .env    # then set the camera password
+#   docker compose up -d
+#   docker logs frigate 2>&1 | grep -i password   # first-run admin password
+#
+# Web UI: https://<pi-address>:8971 (authenticated). Never expose port 5000.
+# Recordings are written to /media/frigate, the external drive from Section 7.
+
+services:
+  frigate:
+    container_name: frigate
+    image: ghcr.io/blakeblackshear/frigate:stable   # pin an exact version once it works
+    restart: unless-stopped
+    network_mode: host            # keeps behavior simple and lets ufw control access
+    shm_size: "256mb"             # raise if you add cameras (see Frigate docs)
+    env_file: .env                # FRIGATE_RTSP_PASSWORD, referenced in config.yml
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./config:/config
+      - /media/frigate:/media/frigate
+      - type: tmpfs               # recording cache in RAM to spare the drive
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+    # Coral USB TPU: uncomment, and switch detectors in config/config.yml
+    # devices:
+    #   - /dev/bus/usb:/dev/bus/usb
